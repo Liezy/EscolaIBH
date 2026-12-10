@@ -1,4 +1,6 @@
 import { action,badge,deleteForm,empty,esc,field,formatDate,heading,icon,input,instrumentFilter,instrumentIcon,link,options,pager,select,shortDate,statuses,textarea,time,val } from '../components/ui'
+import { editorMarkup,formattedRecordValue,renderRecordContent } from '../components/record-editor'
+import { photoInput,recordPhotos } from '../components/record-photos'
 import { instrumentName,teacherName,type Context } from '../lib/context'
 import { calendarDays,mayRecord,schoolNow,shiftMonth,started } from '../lib/domain'
 import { availableTeacherIds,db,details,history,latest,monthMeetings,nextMeetings,read,sessionsToRecord } from '../services/db'
@@ -16,7 +18,7 @@ const meetingRow = (ctx: Context,item: Meeting) => `<a class="list-row" href="#$
   ${badge(item.status)}
 </a>`
 const recordText = (record: RecordEntry) => `<dl class="record-text">
-  <dt>Conteúdo ensinado</dt><dd>${esc(record.content)}</dd>
+  <dt>Conteúdo ensinado</dt><dd class="record-rich">${renderRecordContent(record.content,record.content_format)}</dd>
   <dt>Observações</dt><dd>${esc(record.observations || 'Sem observações.')}</dd>
   <dt>Recomendações para a próxima aula</dt><dd>${esc(record.next_lesson_suggestions || 'Sem recomendações.')}</dd></dl>`
 
@@ -100,16 +102,20 @@ export async function schedule(ctx: Context, month: string, day: string) {
 
 export async function meetingPage(ctx: Context,id: string, editRecord = false) {
   const {meeting,record} = await details(id)
-  const previous = await latest(meeting.instrument_id,meeting.date)
   const canEdit = record && (ctx.admin || record.teacher_id===ctx.teacherId)
-  const canCreate = !record && mayRecord(meeting,ctx.admin,ctx.teacherId)
   const editing = Boolean(editRecord && canEdit)
+  const [previous,photos] = await Promise.all([
+    latest(meeting.instrument_id,meeting.date),
+    record ? recordPhotos(record.id,Boolean(canEdit) && !editing) : {remaining:3,gallery:''},
+  ])
+  const canCreate = !record && mayRecord(meeting,ctx.admin,ctx.teacherId)
   const editor = `<form class="fields" data-op="record">
       <input type="hidden" name="id" value="${id}">
       ${record ? `<input type="hidden" name="record_id" value="${esc(record.id)}">` : ''}
-      ${field('Conteúdo ensinado',textarea('content',record?.content,'required maxlength="5000" rows="3"'))}
+      ${editorMarkup(record?.content ?? '',record?.content_format)}
       ${field('Observações',textarea('observations',record?.observations,'maxlength="3000" rows="2"'))}
       ${field('Para a próxima aula',textarea('suggestions',record?.next_lesson_suggestions,'maxlength="3000" rows="2"'))}
+      ${photoInput(photos.remaining)}
       <div class="flex flex-wrap gap-2">${action('Salvar registro')}${editing ? link(sessionLink(meeting),'Voltar ao registro','quiet') : ''}</div></form>`
   const earlier = previous ? `<p class="meta">${shortDate(previous.session.date)} · ${esc(teacherName(ctx,previous.teacher_id))}</p>${recordText(previous)}` : ''
   const unavailable = meeting.status==='canceled' ? 'Encontros cancelados não podem receber registros.'
@@ -126,6 +132,7 @@ export async function meetingPage(ctx: Context,id: string, editRecord = false) {
         ${canEdit ? link(sessionLink(meeting)+'/editar-registro','Editar registro') : ''}
         ${ctx.admin ? deleteForm('delete-record',record.id,'Excluir registro','O conteúdo, as observações e as recomendações desta aula serão apagados.') : ''}
       </div><p class="meta">Atualizado em ${new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(record.updated_at))}</p>` : ''}</section>` : `<p class="section muted">${unavailable}</p>`}
+    ${photos.gallery}
     ${previous ? (record || canCreate ? `<details class="card section"><summary>Registro anterior</summary>${earlier}</details>`
       : `<section class="card section continuation"><h2>Registro anterior</h2>${earlier}</section>`)
       : (!record && !canCreate ? '<p class="section muted">Nenhum registro anterior para esta modalidade.</p>' : '')}`
@@ -197,12 +204,11 @@ export async function saveMeeting(data: FormData) {
 export async function saveRecord(data: FormData) {
   const id = val(data,'id')
   const recordId = val(data,'record_id')
-  const values = { content:val(data,'content'),observations:val(data,'observations'),next_lesson_suggestions:val(data,'suggestions') }
-  if (!values.content) throw {code:'23514'}
+  const values = { ...formattedRecordValue(),observations:val(data,'observations'),next_lesson_suggestions:val(data,'suggestions') }
   if (recordId) {
-    read(await db!.from('lesson_records').update(values).eq('id',recordId).eq('session_id',id).select('id').single())
+    return read<{id:string}>(await db!.from('lesson_records').update(values).eq('id',recordId).eq('session_id',id).select('id').single()).id
   } else {
     const {meeting} = await details(id)
-    read(await db!.from('lesson_records').insert({...values,session_id:id,teacher_id:meeting.teacher_id}).select('id').single())
+    return read<{id:string}>(await db!.from('lesson_records').insert({...values,session_id:id,teacher_id:meeting.teacher_id}).select('id').single()).id
   }
 }

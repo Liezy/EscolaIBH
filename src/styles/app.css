@@ -130,6 +130,20 @@
   .record-actions { @apply mt-4 flex flex-wrap items-center gap-2; }
   .record-text dt { @apply mt-2 text-sm font-semibold; }
   .record-text dd, .notes { white-space: pre-wrap; }
+  .record-editor { @apply overflow-hidden rounded-field border border-base-300 bg-base-100; }
+  .editor-tools { @apply flex flex-wrap gap-1 border-b border-base-300 p-1; }
+  .editor-tools .btn { min-height: 2.75rem; min-width: 2.75rem; }
+  .editor-tools .btn[aria-pressed="true"] { background: var(--color-secondary); color: var(--color-secondary-content); }
+  .record-editor .tiptap { @apply min-h-32 p-3; }
+  .record-editor .tiptap:focus-visible { outline-offset: -3px; }
+  .record-rich ul, .tiptap ul { @apply list-disc pl-6; }
+  .record-rich ol, .tiptap ol { @apply list-decimal pl-6; }
+  .record-rich p + p, .tiptap p + p { @apply mt-2; }
+  .record-photos { @apply my-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-3; }
+  .record-photos:empty { display: none; }
+  .record-photos figure { @apply grid min-w-0 content-start gap-2; }
+  .record-photos img { @apply aspect-[4/3] w-full rounded-lg bg-base-200 object-contain; }
+  .record-photos .btn { @apply whitespace-nowrap; }
 
   .fields { @apply grid gap-4; }
   h2 + .fields { @apply mt-4; }

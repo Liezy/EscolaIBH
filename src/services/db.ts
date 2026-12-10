@@ -24,6 +24,8 @@ export function read<T>(result: Result): T {
 }
 export function message(error: unknown) {
   const code = (error as { code?: string } | null)?.code
+  if (code === 'P1010') return 'Remova as fotos anexadas antes de excluir o registro.'
+  if (code === 'PGRST204') return 'O editor formatado exige a migração 010 no Supabase.'
   if (code === 'schedule_schema_missing') return 'A lista de professores da escala ainda não está disponível no Supabase. Confira a migração 008 e recarregue a página.'
   if (code === '23505') return 'Já existe um encontro nessa data, um vínculo ou um horário reservado para esse professor.'
   if (code === '23514' || code === '23502' || code === '22P02') return 'Confira os campos, a disponibilidade do professor e a situação do encontro.'

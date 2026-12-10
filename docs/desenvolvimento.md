@@ -51,6 +51,12 @@ Preencha `.env.local` com a URL HTTPS do projeto em `VITE_SUPABASE_URL` e a chav
 - **Exclusões.** Professores e administradores podem excluir encontros sem registro e remover alunos e seus vínculos. A exclusão de registros de aula é reservada a administradores.
 - **Administração** permite gerenciar professores, vincular contas provisionadas, alterar modalidades e personalizar a frequência, o local e o horário padrão.
 
+## Editor e fotos dos registros
+
+Aplique a [migração 010](../supabase/migrations/010_registros_formatados_e_fotos.sql) antes de publicar o frontend atualizado. Ela cria o campo de formatação e o bucket privado `lesson-photos`. Os registros antigos continuam disponíveis e podem ser formatados ao editar.
+
+Ao criar ou editar um registro de aula, selecione até três fotos JPEG, PNG ou WebP e salve o formulário. O app converte e comprime cada imagem para até 500 KB. Professores ativos podem ver as fotos da equipe. O professor responsável ou um administrador pode anexar e remover fotos. Para excluir um registro, remova as fotos primeiro.
+
 ## Verificar
 
 ```sh

@@ -3,6 +3,8 @@ import { Capacitor } from '@capacitor/core'
 import '@fontsource-variable/manrope'
 import schoolLogo from './assets/escola-alianca.jpg'
 import { confirmAction,dismissConfirmation } from './components/confirmation'
+import { mountRecordEditor,unmountRecordEditor } from './components/record-editor'
+import { prepareRecordPhotos,removeRecordPhoto,uploadRecordPhotos } from './components/record-photos'
 import { action,esc,field,icon,input,link,val } from './components/ui'
 import type { Context } from './lib/context'
 import { schoolNow } from './lib/domain'
@@ -101,6 +103,7 @@ async function pageContent(ctx: Context) {
 }
 async function render() {
   dismissConfirmation()
+  unmountRecordEditor()
   const id = ++renderId
   const lastView = app.querySelector<HTMLElement>('#view')
   if (lastView) lastView.inert=true
@@ -134,6 +137,9 @@ async function render() {
     const content = await pageContent(ctx)
     if (id!==renderId) return
     view.innerHTML = '<div class="screen-enter">'+content+'</div>'
+    view.inert=true
+    await mountRecordEditor(view)
+    if (id!==renderId) return
     view.removeAttribute('aria-busy')
     view.inert=false
     if (success) { notify(success); success='' }
@@ -229,7 +235,24 @@ app.addEventListener('submit', async event => {
         break
       }
       case 'meeting': target='encontro/'+await saveMeeting(data); break
-      case 'record': await saveRecord(data); target='encontro/'+val(data,'id'); feedbackText='Registro salvo.'; break
+      case 'record': {
+        const files = data.getAll('photos').filter((file): file is File=>file instanceof File && file.name!=='')
+        const images = await prepareRecordPhotos(val(data,'record_id'),files)
+        const recordId = await saveRecord(data)
+        target='encontro/'+val(data,'id')
+        feedbackText='Registro salvo.'
+        if (!images.length) break
+
+        const added = await uploadRecordPhotos(recordId,images).catch(()=>0)
+        if (added===images.length) {
+          feedbackText='Registro salvo com as fotos.'
+        } else {
+          target+='/editar-registro'
+          feedbackText=`Registro salvo. Foram anexadas ${added} de ${images.length} fotos. Selecione as que faltaram e salve novamente.`
+        }
+        break
+      }
+      case 'delete-photo': await removeRecordPhoto(val(data,'id')); feedbackText='Foto removida.'; break
       case 'delete-record': {
         const removed = read<{session_id:string}>(await db.from('lesson_records').delete().eq('id',val(data,'id')).select('session_id').single())
         target='encontro/'+removed.session_id
